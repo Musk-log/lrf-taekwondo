@@ -9,7 +9,7 @@ use App\Models\Ranking;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Maatwebsite\Excel\Facades\Excel;
+
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ExportController extends Controller
@@ -20,7 +20,19 @@ class ExportController extends Controller
 
         $filters = $request->only(['event_id', 'club', 'age_category', 'gender', 'weight_category', 'registration_status', 'payment_status']);
 
-        return Excel::download(new AthletesExport($filters), 'athletes-' . now()->format('Y-m-d') . '.xlsx');
+        $path = tempnam(sys_get_temp_dir(), 'lrf-export-');
+        if ($path === false) {
+            throw new \RuntimeException('Impossible de créer le fichier temporaire.');
+        }
+        try {
+            (new AthletesExport($filters))->write($path);
+            return response()->download($path, 'athletes-' . now()->format('Y-m-d') . '.xlsx', [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])->deleteFileAfterSend(true);
+        } catch (\Throwable $error) {
+            unlink($path);
+            throw $error;
+        }
     }
 
     public function athletesPdf(Request $request)

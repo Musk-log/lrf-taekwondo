@@ -84,7 +84,6 @@
                                     <th style="padding: 11px 16px; text-align: left; color: rgba(255,255,255,0.22); font-size: 0.58rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; white-space: nowrap; width: 52px;">N°</th>
                                     <th style="padding: 11px 16px; text-align: left; color: rgba(255,255,255,0.22); font-size: 0.58rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em;">Nom complet</th>
                                     <th style="padding: 11px 16px; text-align: left; color: rgba(255,255,255,0.22); font-size: 0.58rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em;">Club</th>
-                                    <th style="padding: 11px 16px; text-align: left; color: rgba(255,255,255,0.22); font-size: 0.58rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; white-space: nowrap;">N° Licence</th>
                                     <th style="padding: 11px 16px; text-align: left; color: rgba(255,255,255,0.22); font-size: 0.58rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; white-space: nowrap;">Poids</th>
                                     <th style="padding: 11px 16px; text-align: left; color: rgba(255,255,255,0.22); font-size: 0.58rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em;">Coach</th>
                                 </tr>
@@ -104,7 +103,6 @@
                                         @endif
                                     </td>
                                     <td style="padding: 13px 16px; color: rgba(255,255,255,0.45);">{{ $athlete->club ?? '—' }}</td>
-                                    <td style="padding: 13px 16px; color: rgba(255,255,255,0.3); font-family: monospace; font-size: 0.82rem; white-space: nowrap;">{{ $athlete->license_number ?? '—' }}</td>
                                     <td style="padding: 13px 16px; color: rgba(255,255,255,0.45); white-space: nowrap;">{{ $athlete->weight }} kg</td>
                                     <td style="padding: 13px 16px; color: rgba(255,255,255,0.3); white-space: nowrap;">{{ $athlete->coach?->name ?? '—' }}</td>
                                 </tr>

@@ -63,11 +63,6 @@
                                 <span style="display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 0.7rem; font-weight: 700; background: {{ $statusBg }}; color: {{ $statusColor }}; border: 1px solid {{ $statusBorder }};">
                                     {{ $athlete->registration_status_label }}
                                 </span>
-                                @if($athlete->license_number)
-                                <span style="display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 0.7rem; font-weight: 600; background: rgba(255,255,255,0.05); color: #737373; border: 1px solid rgba(255,255,255,0.08); font-family: monospace;">
-                                    {{ $athlete->license_number }}
-                                </span>
-                                @endif
                             </div>
                         </div>
                     </div>

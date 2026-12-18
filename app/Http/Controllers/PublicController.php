@@ -250,10 +250,14 @@ class PublicController extends Controller
             'Content-Disposition' => 'attachment; filename="athletes-' . $event->slug . '.csv"',
         ];
 
-        $callback = function () use ($athletes) {
+        $csvText = static function ($value): string {
+            $text = (string) $value;
+            return preg_match('/^(?:[[:space:]]*[=+@-]|[\t\r\n])/', $text) ? "'" . $text : $text;
+        };
+        $callback = function () use ($athletes, $csvText) {
             $out = fopen('php://output', 'w');
             fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
-            fputcsv($out, ['Rang', 'Catégorie âge', 'Genre', 'Catégorie poids', 'Prénom', 'Nom', 'Club', 'N° Licence'], ';');
+            fputcsv($out, ['Rang', 'Catégorie âge', 'Genre', 'Catégorie poids', 'Prénom', 'Nom', 'Club'], ';');
             $rank = 1;
             $prevKey = null;
             foreach ($athletes as $a) {
@@ -261,13 +265,12 @@ class PublicController extends Controller
                 if ($key !== $prevKey) { $rank = 1; $prevKey = $key; }
                 fputcsv($out, [
                     $rank++,
-                    $a->age_category,
-                    $a->gender === 'M' ? 'Masculin' : 'Féminin',
-                    $a->weight_category,
-                    $a->first_name,
-                    $a->last_name,
-                    $a->club ?? '—',
-                    $a->license_number ?? '',
+                    $csvText($a->age_category),
+                    $csvText($a->gender === 'M' ? 'Masculin' : 'Féminin'),
+                    $csvText($a->weight_category),
+                    $csvText($a->first_name),
+                    $csvText($a->last_name),
+                    $csvText($a->club ?? '—'),
                 ], ';');
             }
             fclose($out);

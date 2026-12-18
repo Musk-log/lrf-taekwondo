@@ -74,7 +74,9 @@ class RegisteredUserController extends Controller
         foreach ($admins as $admin) {
             try {
                 Mail::to($admin->email)->queue(new NewCoachRegisteredMail($user));
-            } catch (\Throwable) {}
+            } catch (\Throwable $error) {
+                report($error);
+            }
         }
 
         return redirect()->route('login')

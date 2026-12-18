@@ -2,23 +2,48 @@
 
 namespace App\Exports;
 
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use App\Models\Athlete;
-use Illuminate\Contracts\View\View;
-use Maatwebsite\Excel\Concerns\FromQuery;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
-use PhpOffice\PhpSpreadsheet\Style\Color;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class AthletesExport implements FromQuery, WithHeadings, WithMapping, WithStyles, WithColumnWidths, WithTitle
+class AthletesExport
 {
     public function __construct(private array $filters = []) {}
+
+    public function write(string $path): void
+    {
+        $book = new Spreadsheet();
+        try {
+            $sheet = $book->getActiveSheet();
+            $sheet->setTitle($this->title());
+            $sheet->fromArray($this->headings());
+            $this->styles($sheet);
+            foreach ($this->columnWidths() as $column => $width) {
+                $sheet->getColumnDimension($column)->setWidth($width);
+            }
+            $row = 1;
+            foreach ($this->query()->lazy() as $athlete) {
+                ++$row;
+                foreach ($this->map($athlete) as $index => $value) {
+                    $cell = Coordinate::stringFromColumnIndex($index + 1) . $row;
+                    if (is_string($value)) {
+                        $sheet->setCellValueExplicit($cell, $value, DataType::TYPE_STRING);
+                    } else {
+                        $sheet->setCellValue($cell, $value);
+                    }
+                }
+            }
+            (new Xlsx($book))->save($path);
+        } finally {
+            $book->disconnectWorksheets();
+        }
+    }
 
     public function title(): string
     {
