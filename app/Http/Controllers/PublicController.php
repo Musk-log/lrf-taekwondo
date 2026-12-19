@@ -178,25 +178,23 @@ class PublicController extends Controller
         return view('public.blog-post', compact('post', 'related'));
     }
 
-    public function verify(Request $request): View
+    public function verify(): View
     {
-        $athlete = null;
+        return view('public.verify', ['athlete' => null]);
+    }
 
-        if ($request->filled('q')) {
-            $q = trim($request->q);
-            // Escape LIKE wildcards to prevent pattern injection
-            $qLike = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q);
-            $athlete = Athlete::with(['event:id,name', 'coach:id,name'])
-                ->where(function ($query) use ($q, $qLike) {
-                    $query->where('license_number', $q)
-                          ->orWhere('first_name', 'like', '%' . $qLike . '%')
-                          ->orWhere('last_name', 'like', '%' . $qLike . '%')
-                          ->orWhereRaw("TRIM(CONCAT(first_name, ' ', last_name)) LIKE ?", ['%' . $qLike . '%']);
-                })
-                ->first();
-        }
+    public function tracking(Athlete $athlete)
+    {
+        return response()->view('public.verify', compact('athlete'))
+            ->header('Cache-Control', 'private, no-store')
+            ->header('Referrer-Policy', 'no-referrer')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
+    }
 
-        return view('public.verify', compact('athlete'));
+    public function trackingLink(Athlete $athlete)
+    {
+        abort_unless(Auth::user()->isTechnical() || Auth::id() === $athlete->coach_id, 403);
+        return redirect()->to($athlete->trackingUrl())->header('Cache-Control', 'private, no-store');
     }
 
     public function athleteList(string $slug): View
@@ -284,7 +282,7 @@ class PublicController extends Controller
         $event = Event::where('slug', $slug)->firstOrFail();
 
         // Draws not yet released — show a "coming soon" page instead of 404
-        if (! in_array($event->status, ['closed', 'ongoing', 'finished'], true)) {
+        if (! $event->draws_published_at && ! Auth::user()?->isTechnical()) {
             return view('public.draws-unavailable', compact('event'));
         }
 

@@ -108,11 +108,15 @@ it('bulk definitive validate skips athletes from locked events for a financial u
         'event_id'            => $activeEvent->id,
         'registration_status' => 'validated',
         'payment_status'      => 'temp_validated',
+        'payment_date' => now(),
+        'payment_amount' => 5000,
     ]);
     $onFinished = Athlete::factory()->create([
         'event_id'            => $finishedEvent->id,
         'registration_status' => 'validated',
         'payment_status'      => 'temp_validated',
+        'payment_date' => now(),
+        'payment_amount' => 5000,
     ]);
 
     $this->actingAs($this->financial)
@@ -130,6 +134,8 @@ it('bulk definitive validate processes locked events when an admin runs it', fun
         'event_id'            => $finishedEvent->id,
         'registration_status' => 'validated',
         'payment_status'      => 'temp_validated',
+        'payment_date' => now(),
+        'payment_amount' => 5000,
     ]);
 
     $this->actingAs($this->admin)

@@ -14,18 +14,23 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ExportController extends Controller
 {
+    private function athleteExport(Request $request): AthletesExport
+    {
+        $filters = $request->only(['event_id', 'club', 'age_category', 'gender', 'weight_category', 'registration_status', 'payment_status']);
+
+        return new AthletesExport($filters);
+    }
+
     public function athletes(Request $request): BinaryFileResponse
     {
         abort_unless(Auth::user()->isTechnical() || Auth::user()->isFinancial(), 403);
-
-        $filters = $request->only(['event_id', 'club', 'age_category', 'gender', 'weight_category', 'registration_status', 'payment_status']);
 
         $path = tempnam(sys_get_temp_dir(), 'lrf-export-');
         if ($path === false) {
             throw new \RuntimeException('Impossible de créer le fichier temporaire.');
         }
         try {
-            (new AthletesExport($filters))->write($path);
+            $this->athleteExport($request)->write($path);
             return response()->download($path, 'athletes-' . now()->format('Y-m-d') . '.xlsx', [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ])->deleteFileAfterSend(true);
@@ -39,15 +44,7 @@ class ExportController extends Controller
     {
         abort_unless(Auth::user()->isTechnical() || Auth::user()->isFinancial(), 403);
 
-        $athletes = Athlete::with(['event', 'coach'])
-            ->when($request->event_id,            fn ($q) => $q->where('event_id', $request->event_id))
-            ->when($request->club,                fn ($q) => $q->where('club', $request->club))
-            ->when($request->age_category,        fn ($q) => $q->where('age_category', $request->age_category))
-            ->when($request->gender,              fn ($q) => $q->where('gender', $request->gender))
-            ->when($request->weight_category,     fn ($q) => $q->where('weight_category', $request->weight_category))
-            ->when($request->registration_status, fn ($q) => $q->where('registration_status', $request->registration_status))
-            ->orderBy('age_category')->orderBy('gender')->orderBy('weight_category')->orderBy('last_name')
-            ->get();
+        $athletes = $this->athleteExport($request)->query()->get();
 
         $grouped = $athletes->groupBy(function ($a) {
             $age    = $a->age_category    ?? 'Indéfini';
@@ -72,14 +69,7 @@ class ExportController extends Controller
     {
         abort_unless(Auth::user()->isTechnical() || Auth::user()->isFinancial(), 403);
 
-        $query = Athlete::with(['event', 'coach'])
-            ->when($request->event_id,            fn ($q) => $q->where('event_id', $request->event_id))
-            ->when($request->club,                fn ($q) => $q->where('club', $request->club))
-            ->when($request->age_category,        fn ($q) => $q->where('age_category', $request->age_category))
-            ->when($request->gender,              fn ($q) => $q->where('gender', $request->gender))
-            ->when($request->weight_category,     fn ($q) => $q->where('weight_category', $request->weight_category))
-            ->when($request->registration_status, fn ($q) => $q->where('registration_status', $request->registration_status))
-            ->orderBy('age_category')->orderBy('gender')->orderBy('weight_category')->orderBy('last_name');
+        $query = $this->athleteExport($request)->query();
 
         $headers = [
             'Content-Type'        => 'text/csv; charset=UTF-8',

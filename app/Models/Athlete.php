@@ -54,6 +54,11 @@ class Athlete extends Model
 
     // ── Relationships ──────────────────────────────────────────────────────────
 
+    public function trackingUrl(): string
+    {
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute('public.tracking', now()->addDays(30), ['athlete' => $this->id]);
+    }
+
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);

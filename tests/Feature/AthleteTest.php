@@ -190,7 +190,7 @@ it('technical staff can bulk validate athletes', function () {
     $ids = $athletes->pluck('id')->toArray();
 
     $this->actingAs($this->technical)
-        ->postJson('/api/athletes/bulk-validate', ['ids' => $ids])
+        ->postJson('/api/athletes/bulk-validate', ['event_id' => $this->event->id, 'ids' => $ids])
         ->assertOk()
         ->assertJson(['success' => true]);
 
@@ -204,7 +204,7 @@ it('bulk validate skips athletes without weight_category', function () {
     $withoutCat = Athlete::factory()->create(['event_id' => $this->event->id, 'registration_status' => 'pending', 'weight_category' => null]);
 
     $this->actingAs($this->technical)
-        ->postJson('/api/athletes/bulk-validate', ['ids' => [$withCat->id, $withoutCat->id]])
+        ->postJson('/api/athletes/bulk-validate', ['event_id' => $this->event->id, 'ids' => [$withCat->id, $withoutCat->id]])
         ->assertOk()
         ->assertJsonFragment(['validated' => 1]);
 
@@ -216,7 +216,7 @@ it('coach cannot bulk validate athletes', function () {
     $athlete = Athlete::factory()->create(['event_id' => $this->event->id, 'registration_status' => 'pending']);
 
     $this->actingAs($this->coach)
-        ->postJson('/api/athletes/bulk-validate', ['ids' => [$athlete->id]])
+        ->postJson('/api/athletes/bulk-validate', ['event_id' => $this->event->id, 'ids' => [$athlete->id]])
         ->assertForbidden();
 });
 
@@ -397,7 +397,7 @@ it('validate-by-club skips already validated athletes', function () {
     ]);
 
     $this->actingAs($this->technical)
-        ->postJson('/api/athletes/validate-by-club', ['club' => 'Club Beta TK'])
+        ->postJson('/api/athletes/validate-by-club', ['club' => 'Club Beta TK', 'event_id' => $this->event->id])
         ->assertOk()
         ->assertJsonFragment(['validated' => 0]);
 });
@@ -419,4 +419,23 @@ it('technical staff can delete all athletes from a club', function () {
         ->assertJsonFragment(['deleted' => 2]);
 
     expect(Athlete::where('club', 'Club Gamma TK')->count())->toBe(0);
+});
+
+it('previews club validation within one event and excludes missing weights', function () {
+    $a = Athlete::factory()->create(['event_id'=>$this->event->id,'club'=>'Alpha','registration_status'=>'pending']);
+    $missing = Athlete::factory()->create(['event_id'=>$this->event->id,'club'=>'Alpha','weight_category'=>null]);
+    $url='/api/athletes/validate-by-club';
+    $this->actingAs($this->technical)->postJson($url,['club'=>'Alpha'])->assertUnprocessable();
+    $payload=['club'=>'Alpha','event_id'=>$this->event->id];
+    $this->postJson($url,$payload+['preview'=>true])->assertOk();
+    expect($a->fresh()->registration_status)->toBe('pending');
+    $this->postJson($url,$payload)->assertJsonFragment(['validated'=>1]);
+    expect($missing->fresh()->registration_status)->toBe('pending');
+});
+
+it('restricts family tracking to a signed link for exactly one registration', function () {
+    $a = Athlete::factory()->create(['first_name'=>'UniqueTrackTest']);
+    $this->get('/verifier-inscription?q=UniqueTrackTest')->assertOk()->assertDontSee('UniqueTrackTest');
+    $this->get('/suivi/'.$a->id)->assertForbidden();
+    $this->get($a->trackingUrl())->assertOk()->assertSee('UniqueTrackTest');
 });

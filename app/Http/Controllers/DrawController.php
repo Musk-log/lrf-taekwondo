@@ -107,8 +107,22 @@ class DrawController extends Controller
 
     // ── Public bracket partial (AJAX, no auth required) ───────────────────────
 
+    public function publish(Event $event): JsonResponse
+    {
+        abort_unless(Auth::user()->isTechnical(), 403);
+        abort_unless(in_array($event->status, ['closed', 'ongoing', 'finished'], true) && $event->draws()->exists(), 422, 'Clôturez les inscriptions et générez les tirages avant publication.');
+        $event->forceFill(['draws_published_at' => $event->draws_published_at ?? now()])->save();
+        return response()->json(['success' => true, 'message' => 'Tirages publiés.']);
+    }
+
+    private function checkVisibility(Draw $draw): void
+    {
+        abort_unless($draw->event?->draws_published_at || Auth::user()?->isTechnical(), 404);
+    }
+
     public function bracketPartial(Draw $draw): ViewContract
     {
+        $this->checkVisibility($draw);
         $draw->load('event');
         $isAdmin = Auth::check() && Auth::user()?->isTechnical();
         return view('_partials.draw-bracket', [
@@ -122,6 +136,7 @@ class DrawController extends Controller
 
     public function status(Draw $draw): JsonResponse
     {
+        $this->checkVisibility($draw);
         return response()->json([
             'id'         => $draw->id,
             'updated_at' => $draw->updated_at->toISOString(),
@@ -184,6 +199,7 @@ class DrawController extends Controller
 
     public function bracketPdf(Draw $draw)
     {
+        $this->checkVisibility($draw);
         $draw->load('event');
 
         $roundLabel = function (int $round, int $maxRound): string {

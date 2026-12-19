@@ -233,3 +233,15 @@ it('coach cannot delete a draw', function () {
         ->deleteJson("/api/draws/{$draw->id}")
         ->assertForbidden();
 });
+
+it('keeps bracket formats private until technical staff publish the event', function () {
+    [$draw] = makeDrawWithAthletes($this->event, $this->technical);
+    $this->app['auth']->forgetGuards();
+    foreach (['partial','status','pdf'] as $format) {
+        $this->get("/tirages/$draw->id/$format")->assertNotFound();
+    }
+    $this->event->update(['status'=>'closed']);
+    $this->actingAs($this->technical)->postJson('/api/draws/publish/'.$this->event->id)->assertOk();
+    $this->app['auth']->forgetGuards();
+    $this->get("/tirages/$draw->id/status")->assertOk();
+});

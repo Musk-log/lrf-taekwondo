@@ -197,6 +197,11 @@
                             </td>
                             <td>
                                 <div class="flex items-center gap-1">
+                                    <a :href="'/inscriptions/' + athlete.id + '/lien'" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Lien de suivi</a>
+                                    <select aria-label="Corriger la catégorie" class="form-select" x-show="athlete.event?.status === 'open'" @change="changeCategory(athlete, $event.target)">
+                                        <option value="">Corriger la catégorie</option>
+                                        <template x-for="weight in Object.keys(catalog[athlete.age_category]?.[athlete.gender] ?? {})"><option :value="weight" x-text="weight"></option></template>
+                                    </select>
                                     {{-- Edit (only if not validated) --}}
                                     <template x-if="athlete.registration_status !== 'validated'">
                                         <button @click="openEditModal(athlete)"
@@ -325,6 +330,15 @@ function coachDashboard() {
             this.loading = false;
         },
 
+        catalog: @js(app(\App\Services\WeightCategoryService::class)->getAllWeightCategories()),
+        async changeCategory(athlete, select) {
+            const weight = select.value;
+            select.value = '';
+            if (!weight || !confirm('Confirmer la catégorie ' + weight + ' ?')) return;
+            const res = await api.put('/api/athletes/' + athlete.id + '/category', { weight_category: weight });
+            Alpine.store('toast')[res.success ? 'success' : 'error'](res.message);
+            if (res.success) await this.loadAthletes();
+        },
         async loadEvents() {
             const data = await api.get('/api/events');
             this.events = (data.data ?? []).filter(e => e.status === 'open');

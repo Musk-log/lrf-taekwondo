@@ -152,6 +152,19 @@ class AthleteController extends Controller
 
     // ── Update ────────────────────────────────────────────────────────────────
 
+    public function changeCategory(Request $request, Athlete $athlete): JsonResponse
+    {
+        abort_unless(Auth::id() === $athlete->coach_id || Auth::user()->isTechnical(), 403);
+        DB::transaction(function () use ($request, $athlete) {
+            $event = Event::lockForUpdate()->findOrFail($athlete->event_id);
+            $row = Athlete::lockForUpdate()->findOrFail($athlete->id);
+            abort_unless($event->isRegistrationOpen() && ! $event->draws()->exists() && ! $row->weigh_in_status, 422, 'Les corrections sont closes.');
+            $data = $request->validate(['weight_category' => ['required', Rule::in($this->categories->getWeightCategories($row->age_category, $row->gender))]]);
+            $row->update($data + ['last_modified_by' => Auth::id()]);
+        });
+        return response()->json(['success' => true, 'message' => 'Catégorie mise à jour.']);
+    }
+
     public function update(Request $request, Athlete $athlete): JsonResponse
     {
         abort_unless(Auth::user()->isTechnical() || Auth::id() === $athlete->coach_id, 403);
@@ -188,6 +201,9 @@ class AthleteController extends Controller
             if ($weight !== null) {
                 abort_unless(in_array($weight, $this->categories->getWeightCategories($age, $data['gender'] ?? $athlete->gender), true), 422, 'Catégorie de poids incorrecte.');
             }
+        }
+        if (! Auth::user()->isTechnical() && array_intersect(['weight_category', 'age_category', 'gender', 'birth_date'], array_keys($data))) {
+            abort_if($athlete->weigh_in_status || $athlete->event->draws()->exists(), 422, 'Les corrections sont closes.');
         }
         $data['last_modified_by'] = Auth::id();
         $athlete->update($data);
@@ -281,39 +297,42 @@ class AthleteController extends Controller
     public function bulkValidate(Request $request): JsonResponse
     {
         abort_unless(Auth::user()->isTechnical(), 403);
-        $ids = $request->validate(['ids' => ['required', 'array']])['ids'];
-
-        $updated = Athlete::whereIn('id', $ids)->whereNotNull('weight_category')->update([
-            'registration_status' => 'validated',
-            'validated_by'        => Auth::id(),
-            'validated_at'        => now(),
-        ]);
-
-        return response()->json(['success' => true, 'message' => "{$updated} athlète(s) validé(s).", 'validated' => $updated]);
+        return $this->validateGroup($request, false);
     }
 
     public function validateByClub(Request $request): JsonResponse
     {
         abort_unless(Auth::user()->isTechnical(), 403);
+        return $this->validateGroup($request, true);
+    }
 
-        $data = $request->validate([
-            'club'     => ['required', 'string', 'max:150'],
-            'event_id' => ['nullable', 'exists:events,id'],
+    private function validateGroup(Request $request, bool $byClub): JsonResponse
+    {
+        $selection = $byClub ? ['club' => ['required', 'string', 'max:150']]
+            : ['ids' => ['required', 'array', 'max:500'], 'ids.*' => ['integer', 'distinct']];
+        $data = $request->validate($selection + [
+            'event_id' => ['required', 'exists:events,id'],
+            'preview' => ['sometimes', 'boolean'],
         ]);
-
-        $query = Athlete::where('club', $data['club'])
-            ->where('registration_status', '!=', 'validated')
-            ->when($data['event_id'] ?? null, fn ($q) => $q->where('event_id', $data['event_id']));
-
-        $count = $query->count();
-        $query->update([
-            'registration_status' => 'validated',
-            'validated_by'        => Auth::id(),
-            'validated_at'        => now(),
-            'rejection_reason'    => null,
-        ]);
-
-        return response()->json(['success' => true, 'message' => "{$count} athlète(s) du club validé(s).", 'validated' => $count]);
+        return DB::transaction(function () use ($data, $byClub) {
+            $query = Athlete::where('event_id', $data['event_id']);
+            $byClub ? $query->where('club', $data['club']) : $query->whereIn('id', $data['ids']);
+            $rows = $query->orderBy('id')->lockForUpdate()->get(['id', 'registration_status', 'weight_category']);
+            $pending = $rows->where('registration_status', 'pending');
+            $eligible = $pending->filter(fn ($row) => filled($row->weight_category));
+            $count = $eligible->count();
+            $missing = $pending->count() - $count;
+            $other = ($byClub ? $rows->count() : count($data['ids'])) - $pending->count();
+            $summary = "$count admissible(s), $missing poids à confirmer, $other hors sélection ou déjà traité(s).";
+            if ($data['preview'] ?? false) {
+                return response()->json(['success' => true, 'message' => $summary]);
+            }
+            Athlete::whereKey($eligible->pluck('id'))->update([
+                'registration_status' => 'validated', 'validated_by' => Auth::id(),
+                'validated_at' => now(), 'rejection_reason' => null,
+            ]);
+            return response()->json(['success' => true, 'validated' => $count, 'message' => "$count inscription(s) validée(s). $missing poids à confirmer."]);
+        });
     }
 
     public function destroyByClub(Request $request): JsonResponse

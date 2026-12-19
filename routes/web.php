@@ -68,6 +68,8 @@ Route::get('/classements/export/pdf',    [ExportController::class, 'rankingsPdf'
 Route::get('/galerie',                 [PublicController::class, 'gallery'])->name('public.gallery');
 Route::get('/actualites',              [PublicController::class, 'blog'])->name('public.blog');
 Route::get('/actualites/{slug}',       [PublicController::class, 'blogPost'])->name('public.blog-post');
+Route::get('/suivi/{athlete}', [PublicController::class, 'tracking'])->middleware(['signed', 'throttle:30,1'])->name('public.tracking');
+Route::get('/inscriptions/{athlete}/lien', [PublicController::class, 'trackingLink'])->middleware('auth')->name('tracking.link');
 Route::get('/verifier-inscription',    [PublicController::class, 'verify'])->name('public.verify')->middleware('throttle:30,1');
 Route::get('/contact',                 [PublicController::class, 'contact'])->name('public.contact');
 
@@ -121,6 +123,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/',                          [AthleteController::class, 'index'])->name('index');
         Route::post('/',                         [AthleteController::class, 'store'])->name('store');
         Route::get('/categories-by-event',       [AthleteController::class, 'categoriesByEvent'])->name('categories');
+        Route::put('/{athlete}/category', [AthleteController::class, 'changeCategory']);
         Route::get('/weight-categories',         [AthleteController::class, 'weightCategories'])->name('weight-categories');
         Route::post('/bulk-delete',              [AthleteController::class, 'bulkDestroy'])->name('bulk-destroy');
         Route::post('/bulk-validate',            [AthleteController::class, 'bulkValidate'])->name('bulk-validate');
@@ -137,6 +140,7 @@ Route::middleware('auth')->group(function () {
     // ── Draws ─────────────────────────────────────────────────────────────────
     Route::prefix('api/draws')->name('api.draws.')->group(function () {
         Route::post('/generate',            [DrawController::class, 'generate'])->name('generate');
+        Route::post('/publish/{event}', [DrawController::class, 'publish']);
         Route::get('/by-event',             [DrawController::class, 'byEvent'])->name('by-event');
         Route::get('/{draw}',               [DrawController::class, 'show'])->name('show');
         Route::delete('/{draw}',            [DrawController::class, 'destroy'])->name('destroy');

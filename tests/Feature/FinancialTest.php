@@ -43,6 +43,7 @@ it('financial staff can record a payment', function () {
 it('financial staff can definitively validate a payment', function () {
     $this->athlete->forceFill([
         'payment_status' => 'temp_validated',
+        'payment_date' => now(),
         'payment_amount' => 5000,
     ])->save();
 
@@ -109,6 +110,7 @@ it('bulk temp validate skips non-validated athletes', function () {
 it('financial staff can edit a payment amount and status', function () {
     $this->athlete->forceFill([
         'payment_status' => 'temp_validated',
+        'payment_date' => now(),
         'payment_amount' => 3000,
     ])->save();
 
@@ -167,6 +169,7 @@ it('temp-validate requires a deadline', function () {
 it('financial staff can retrieve payment details', function () {
     $this->athlete->forceFill([
         'payment_status' => 'temp_validated',
+        'payment_date' => now(),
         'payment_amount' => 5000,
         'receipt_number' => 'REC-000001',
     ])->save();
@@ -193,6 +196,8 @@ it('bulk definitive validate works', function () {
         'event_id'            => $this->event->id,
         'registration_status' => 'validated',
         'payment_status'      => 'temp_validated',
+        'payment_date' => now(),
+        'payment_amount' => 5000,
     ]);
 
     $this->actingAs($this->financial)
@@ -203,4 +208,14 @@ it('bulk definitive validate works', function () {
     foreach ($athletes as $a) {
         expect($a->fresh()->payment_status)->toBe('validated');
     }
+});
+
+it('skips unpaid records and logs each confirmed payment once on retry', function () {
+    $paid = Athlete::factory()->create(['registration_status'=>'validated', 'payment_status'=>'paid', 'payment_amount'=>5000, 'payment_date'=>now(), 'event_id'=>$this->event->id]);
+    $unpaid = Athlete::factory()->create(['registration_status'=>'validated', 'payment_status'=>'unpaid', 'event_id'=>$this->event->id]);
+    foreach ([1, 0] as $expected) {
+        $this->actingAs($this->financial)->postJson('/api/financial/bulk-validate', ['ids'=>[$paid->id, $unpaid->id]])->assertOk()->assertJsonFragment(['updated'=>$expected]);
+    }
+    expect($unpaid->fresh()->payment_status)->toBe('unpaid');
+    expect(\App\Models\FinancialLog::where('athlete_id', $paid->id)->where('action', 'definitive_validated')->count())->toBe(1);
 });

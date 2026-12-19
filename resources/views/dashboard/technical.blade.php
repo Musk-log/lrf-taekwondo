@@ -479,6 +479,7 @@
                 <div class="lg:col-span-2 space-y-3">
                     <div class="flex items-center justify-between">
                         <h3 class="section-title text-sm">Tirages existants</h3>
+                        <button type="button" class="btn btn-primary btn-sm" :disabled="!drawsEventFilter" @click="publishDraws()">Publier les tirages</button>
                         <select x-model="drawsEventFilter" @change="loadDrawsList()" class="form-select text-sm w-auto">
                             <option value="">Tous les événements</option>
                             <template x-for="ev in events" :key="ev.id"><option :value="ev.id" x-text="ev.name"></option></template>
@@ -548,6 +549,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Statut inscription</label>
+                        <select x-model="exportPayment" aria-label="Statut de paiement" class="form-select text-sm"><option value="">Tous paiements</option><option value="unpaid">Non payé</option><option value="temp_validated">Pré-validé</option><option value="paid">Payé</option><option value="validated">Validé</option></select>
                         <select x-model="exportStatus" class="form-select text-sm">
                             <option value="">Tous</option>
                             <option value="pending">En attente</option>
@@ -1259,7 +1261,7 @@ function technicalDashboard() {
         drawResultModal: { open: false, draw: null, loading: false },
 
         // ── Exports tab ─────────────────────────────────────────────────────
-        exportEventId: '', exportStatus: '', exportAgeCategory: '', exportGender: '', exportWeightCategory: '', exportClub: '',
+        exportPayment: '', exportEventId: '', exportStatus: '', exportAgeCategory: '', exportGender: '', exportWeightCategory: '', exportClub: '',
 
         // ── Ranking tab ─────────────────────────────────────────────────────
         rankings: [], rankingLoading: false,
@@ -1519,12 +1521,20 @@ function technicalDashboard() {
             if (res.success) { Alpine.store('toast').success(res.message); this.loadAthletes(); this.loadStats(); }
         },
         async bulkValidate() {
-            if (this.selected.length === 0) return;
-            try {
-                const res = await api.post('/api/athletes/bulk-validate', { ids: this.selected });
-                if (res.success) { Alpine.store('toast').success(res.message); this.selected = []; this.loadAthletes(); }
-                else Alpine.store('toast').error(res.message ?? 'Erreur lors de la validation.');
-            } catch (e) { Alpine.store('toast').error('Erreur réseau. Veuillez réessayer.'); }
+            await this.validateGroup('/api/athletes/bulk-validate', { ids: this.selected });
+        },
+        async validateGroup(path, selection) {
+            if (!this.filters.event_id) return Alpine.store('toast').error('Choisissez un événement.');
+            const payload = { ...selection, event_id: this.filters.event_id };
+            const preview = await api.post(path, { ...payload, preview: true });
+            if (!preview.success) return Alpine.store('toast').error(preview.message);
+            if (!confirm(preview.message + ' Confirmer la validation ?')) return;
+            const res = await api.post(path, payload);
+            if (!res.success) return Alpine.store('toast').error(res.message);
+            Alpine.store('toast').success(res.message);
+            this.selected = [];
+            this.loadAthletes();
+            this.loadStats();
         },
         async bulkReject() {
             if (this.selected.length === 0) return;
@@ -1546,13 +1556,7 @@ function technicalDashboard() {
             } catch (e) { Alpine.store('toast').error('Erreur réseau. Veuillez réessayer.'); }
         },
         async validateByClub() {
-            const club = this.filters.club;
-            if (!club) return;
-            if (!confirm(`Valider tous les athlètes du club "${club}" ?`)) return;
-            const payload = { club };
-            if (this.filters.event_id) payload.event_id = this.filters.event_id;
-            const res = await api.post('/api/athletes/validate-by-club', payload);
-            if (res.success) { Alpine.store('toast').success(res.message); this.loadAthletes(); this.loadStats(); }
+            await this.validateGroup('/api/athletes/validate-by-club', { club: this.filters.club });
         },
         async deleteByClub() {
             const club = this.filters.club;
@@ -1656,6 +1660,11 @@ function technicalDashboard() {
         // ════════════════════════════════════════════════════════════════════
         // DRAWS
         // ════════════════════════════════════════════════════════════════════
+        async publishDraws() {
+            if (!this.drawsEventFilter || !confirm('Rendre publics les tirages de cet événement ?')) return;
+            const res = await api.post('/api/draws/publish/' + this.drawsEventFilter, {});
+            Alpine.store('toast')[res.success ? 'success' : 'error'](res.message);
+        },
         async loadDrawsList() {
             this.drawsLoading = true;
             try {
@@ -1763,6 +1772,7 @@ function technicalDashboard() {
         buildExportQuery() {
             const p = [];
             if (this.exportEventId)        p.push('event_id='             + encodeURIComponent(this.exportEventId));
+            if (this.exportPayment) p.push('payment_status=' + encodeURIComponent(this.exportPayment));
             if (this.exportStatus)         p.push('registration_status='  + encodeURIComponent(this.exportStatus));
             if (this.exportAgeCategory)    p.push('age_category='         + encodeURIComponent(this.exportAgeCategory));
             if (this.exportGender)         p.push('gender='               + encodeURIComponent(this.exportGender));

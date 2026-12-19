@@ -28,6 +28,9 @@ class FinancialController extends Controller
             'notes'           => ['nullable', 'string'],
         ]);
 
+        $waiver = ($data['payment_method'] ?? null) === 'dispense';
+        abort_if($waiver ? ((float) $data['amount'] !== 0.0 || blank($data['notes'] ?? null)) : $data['amount'] <= 0,
+            422, 'Un règlement exige un montant positif ; une dispense exige un montant nul et un motif.');
         $prevStatus    = $athlete->payment_status;
         $receiptNumber = $athlete->receipt_number ?? Athlete::generateReceiptNumber();
 
@@ -72,6 +75,9 @@ class FinancialController extends Controller
             'notes'  => ['nullable', 'string'],
         ]);
 
+        abort_if(in_array($data['status'], ['paid', 'validated'], true) &&
+            (! $athlete->payment_date || ($athlete->payment_method === 'dispense' ? $data['amount'] != 0 : $data['amount'] <= 0)),
+            422, 'Enregistrez le paiement ou la dispense avant confirmation.');
         $prev = $athlete->payment_status;
 
         DB::transaction(function () use ($athlete, $data, $prev) {
@@ -167,38 +173,44 @@ class FinancialController extends Controller
         abort_unless(Auth::user()->isFinancial(), 403);
         $this->ensureEventWritable($athlete->event);
 
-        $prev = $athlete->payment_status;
-
-        DB::transaction(function () use ($athlete, $prev) {
-            $athlete->forceFill(['payment_status' => 'validated'])->save();
-
-            FinancialLog::create([
-                'athlete_id'      => $athlete->id,
-                'event_id'        => $athlete->event_id,
-                'user_id'         => Auth::id(),
-                'action'          => 'definitive_validated',
-                'previous_status' => $prev,
-                'new_status'      => 'validated',
-            ]);
+        DB::transaction(function () use ($athlete) {
+            $row = Athlete::lockForUpdate()->findOrFail($athlete->id);
+            if ($row->payment_status !== 'validated') {
+                abort_unless($this->confirmRecordedPayment($row), 422, 'Enregistrez le règlement ou une dispense motivée.');
+            }
         });
+        return response()->json(['success' => true, 'message' => 'Paiement confirmé.', 'data' => $athlete->fresh()]);
+    }
 
-        return response()->json(['success' => true, 'message' => 'Paiement validé définitivement.', 'data' => $athlete->fresh()]);
+    private function confirmRecordedPayment(Athlete $row): bool
+    {
+        if (! in_array($row->payment_status, ['temp_validated', 'paid'], true) || ! $row->payment_date ||
+            ($row->payment_amount <= 0 && $row->payment_method !== 'dispense')) {
+            return false;
+        }
+        FinancialLog::create([
+            'athlete_id' => $row->id, 'event_id' => $row->event_id, 'user_id' => Auth::id(),
+            'action' => 'definitive_validated', 'previous_status' => $row->payment_status,
+            'new_status' => 'validated', 'amount' => $row->payment_amount,
+            'notes' => $row->payment_method === 'dispense' ? 'Dispense enregistrée' : 'Règlement enregistré',
+        ]);
+        $row->forceFill(['payment_status' => 'validated'])->save();
+        return true;
     }
 
     public function bulkDefinitiveValidate(Request $request): JsonResponse
     {
         abort_unless(Auth::user()->isFinancial(), 403);
-
-        $ids   = $request->validate(['ids' => ['required', 'array', 'max:500']])['ids'];
-        $query = Athlete::whereIn('id', $ids)->where('registration_status', 'validated');
-        // Ne pas toucher aux paiements d'événements clôturés (sauf technicien)
-        if (! Auth::user()->isTechnical()) {
-            $query->whereHas('event', fn ($q) => $q->active());
-        }
-
-        $updated = $query->update(['payment_status' => 'validated']);
-
-        return response()->json(['success' => true, 'message' => "{$updated} paiement(s) validé(s).", 'updated' => $updated]);
+        $ids = $request->validate(['ids' => ['required', 'array', 'max:500'], 'ids.*' => ['integer', 'distinct']])['ids'];
+        $updated = DB::transaction(function () use ($ids) {
+            $query = Athlete::whereIn('id', $ids)->where('registration_status', 'validated');
+            if (! Auth::user()->isTechnical()) {
+                $query->whereHas('event', fn ($q) => $q->active());
+            }
+            return $query->orderBy('id')->lockForUpdate()->get()->filter(fn ($row) => $this->confirmRecordedPayment($row))->count();
+        });
+        $skipped = count($ids) - $updated;
+        return response()->json(['success' => true, 'message' => "$updated paiement(s) confirmé(s), $skipped ignoré(s).", 'updated' => $updated]);
     }
 
     // ── Receipt PDF ───────────────────────────────────────────────────────────

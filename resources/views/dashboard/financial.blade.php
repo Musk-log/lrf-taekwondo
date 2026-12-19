@@ -230,6 +230,7 @@
                 <div class="form-group">
                     <label class="form-label">Mode de paiement</label>
                     <select x-model="payForm.payment_method" class="form-select">
+                        <option value="dispense">Dispense (0 FCFA, motif obligatoire)</option>
                         <option value="cash">Espèces</option>
                         <option value="transfer">Virement</option>
                         <option value="mobile_money">Mobile Money</option>

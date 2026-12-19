@@ -55,7 +55,7 @@
                     @if($ins['license']) &nbsp;·&nbsp; Licence : {{ $ins['license'] }} @endif
                 </p>
                 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                    <a href="{{ route('public.verify', ['q' => $ins['license'] ?? $ins['name']]) }}"
+                    <a href="{{ route('tracking.link', $ins['id']) }}"
                        style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.3); border-radius: 6px; color: #4ade80; font-size: 0.75rem; font-weight: 600; text-decoration: none; transition: background 0.2s;"
                        onmouseover="this.style.background='rgba(34,197,94,0.2)'" onmouseout="this.style.background='rgba(34,197,94,0.12)'">
                         <svg style="width: 13px; height: 13px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
