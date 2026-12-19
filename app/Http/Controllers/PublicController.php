@@ -210,7 +210,7 @@ class PublicController extends Controller
             ->orderBy('first_name')
             ->get();
 
-        $ageOrder = ['Minime' => 1, 'Cadet' => 2, 'Junior' => 3, 'Senior' => 4];
+        $ageOrder = ['Benjamin' => 0, 'Minime' => 1, 'Cadet' => 2, 'Junior' => 3, 'Senior' => 4];
 
         $grouped = $athletes
             ->sortBy([
@@ -229,7 +229,7 @@ class PublicController extends Controller
     {
         $event = Event::where('slug', $slug)->firstOrFail();
 
-        $ageOrder = ['Minime' => 1, 'Cadet' => 2, 'Junior' => 3, 'Senior' => 4];
+        $ageOrder = ['Benjamin' => 0, 'Minime' => 1, 'Cadet' => 2, 'Junior' => 3, 'Senior' => 4];
 
         $athletes = Athlete::where('event_id', $event->id)
             ->where('registration_status', 'validated')
@@ -288,7 +288,7 @@ class PublicController extends Controller
             return view('public.draws-unavailable', compact('event'));
         }
 
-        $ageOrder = ['Minime' => 1, 'Cadet' => 2, 'Junior' => 3, 'Senior' => 4];
+        $ageOrder = ['Benjamin' => 0, 'Minime' => 1, 'Cadet' => 2, 'Junior' => 3, 'Senior' => 4];
 
         $draws = Draw::where('event_id', $event->id)
             ->get()
@@ -396,13 +396,6 @@ class PublicController extends Controller
         $data['coach_id']   = $user->id;
         $data['created_by'] = $user->id;
 
-        if ($request->hasFile('photo')) {
-            $file         = $request->file('photo');
-            $allowedMimes = ['image/jpeg', 'image/jpg', 'image/png'];
-            abort_unless(in_array($file->getMimeType(), $allowedMimes, true), 422, 'Type de fichier non autorisé.');
-            $data['photo'] = $file->store('athletes', 'public');
-        }
-
         $event     = Event::findOrFail($data['event_id']);
 
         if (! $event->isRegistrationOpen()) {
@@ -414,16 +407,26 @@ class PublicController extends Controller
 
         $ageCategory = $this->categories->getAgeCategoryFromAge($age);
         if (! $ageCategory) {
-            return back()->withErrors(['birth_date' => "L'âge minimum de participation est 10 ans (catégorie Minime)."])->withInput();
+            return back()->withErrors(['birth_date' => "L'âge minimum de participation est 8 ans (catégorie Benjamin)."])->withInput();
         }
 
         $validWeightCategories = $this->categories->getWeightCategories($ageCategory, $data['gender']);
         $chosenCategory        = $data['weight_category'] ?? null;
 
         $data['age_category']    = $ageCategory;
-        $data['weight_category'] = ($chosenCategory && in_array($chosenCategory, $validWeightCategories))
-            ? $chosenCategory
-            : $this->categories->getWeightCategoryFromWeight((float) ($data['weight'] ?? 0), $ageCategory, $data['gender']);
+        $data['weight_category'] = $chosenCategory ?? (isset($data['weight'])
+            ? $this->categories->getWeightCategoryFromWeight((float) $data['weight'], $ageCategory, $data['gender'])
+            : null);
+        if (! in_array($data['weight_category'], $validWeightCategories, true)) {
+            return back()->withErrors(['weight_category' => 'Sélectionnez une catégorie de poids autorisée.'])->withInput();
+        }
+        if ($request->hasFile('photo')) {
+            $file         = $request->file('photo');
+            $allowedMimes = ['image/jpeg', 'image/jpg', 'image/png'];
+            abort_unless(in_array($file->getMimeType(), $allowedMimes, true), 422, 'Type de fichier non autorisé.');
+            $data['photo'] = $file->store('athletes', 'public');
+        }
+
         $data['registration_status'] = 'pending';
         $data['payment_status']      = 'unpaid';
         $data['payment_amount']      = $event->registration_fee ?? 0;

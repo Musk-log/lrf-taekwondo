@@ -82,7 +82,7 @@ class AthleteController extends Controller
             'birth_date'      => ['required', 'date', 'before:today'],
             'birth_place'     => ['nullable', 'string', 'max:100'],
             'gender'          => ['required', Rule::in(['M', 'F'])],
-            'age_category'    => ['nullable', Rule::in(['Minime', 'Cadet', 'Junior', 'Senior'])],
+            'age_category'    => ['nullable', Rule::in($this->categories->getAgeCategoryNames())],
             'weight_category' => ['nullable', 'string'],
             'weight'          => ['nullable', 'numeric', 'min:10', 'max:200'],
             'nationality'     => ['nullable', 'string', 'max:100'],
@@ -123,17 +123,22 @@ class AthleteController extends Controller
             unset($data['nationality']);
         }
 
-        // Auto-compute age_category if not provided
-        if (empty($data['age_category']) && ! empty($data['birth_date'])) {
-            $age = now()->diffInYears($data['birth_date']);
-            $data['age_category'] = $this->categories->getAgeCategoryFromAge($age);
+        $computedAge = $this->categories->getAgeCategoryFromAge(\Carbon\Carbon::parse($data['birth_date'])->age);
+        abort_unless($computedAge, 422, 'Âge hors catégorie.');
+        if (in_array($computedAge, ['Benjamin', 'Minime'], true) || empty($data['age_category'])) {
+            $data['age_category'] = $computedAge;
         }
+        abort_if(in_array($data['age_category'], ['Benjamin', 'Minime'], true) && $data['age_category'] !== $computedAge, 422, 'Catégorie d’âge incorrecte.');
 
         // Auto-compute weight_category if weight provided but category missing
         if (empty($data['weight_category']) && ! empty($data['weight']) && ! empty($data['age_category'])) {
             $data['weight_category'] = $this->categories->getWeightCategoryFromWeight(
                 (float) $data['weight'], $data['age_category'], $data['gender']
             );
+        }
+
+        if (isset($data['weight_category']) || isset($data['weight'])) {
+            abort_unless(in_array($data['weight_category'] ?? null, $this->categories->getWeightCategories($data['age_category'], $data['gender']), true), 422, 'Catégorie de poids incorrecte.');
         }
 
         $athlete = Athlete::create($data);
@@ -163,12 +168,27 @@ class AthleteController extends Controller
             'birth_date'      => ['sometimes', 'date'],
             'birth_place'     => ['nullable', 'string'],
             'gender'          => ['sometimes', Rule::in(['M', 'F'])],
-            'age_category'    => ['sometimes', Rule::in(['Minime', 'Cadet', 'Junior', 'Senior'])],
+            'age_category'    => ['sometimes', Rule::in($this->categories->getAgeCategoryNames())],
             'weight_category' => ['sometimes', 'string'],
             'club'            => ['sometimes', 'string', 'max:100'],
             'license_number'  => ['nullable', 'string', 'max:50'],
         ]);
 
+        if (array_intersect(['birth_date', 'age_category', 'gender', 'weight_category'], array_keys($data))) {
+            $age = $data['age_category'] ?? $athlete->age_category;
+            if (isset($data['birth_date']) || isset($data['age_category'])) {
+                $actual = $this->categories->getAgeCategoryFromAge(\Carbon\Carbon::parse($data['birth_date'] ?? $athlete->birth_date)->age);
+                abort_unless($actual, 422, 'Âge hors catégorie.');
+                if (in_array($actual, ['Benjamin', 'Minime'], true) || in_array($age, ['Benjamin', 'Minime'], true)) {
+                    abort_if(isset($data['age_category']) && $data['age_category'] !== $actual, 422, 'Catégorie d’âge incorrecte.');
+                    $data['age_category'] = $age = $actual;
+                }
+            }
+            $weight = $data['weight_category'] ?? $athlete->weight_category;
+            if ($weight !== null) {
+                abort_unless(in_array($weight, $this->categories->getWeightCategories($age, $data['gender'] ?? $athlete->gender), true), 422, 'Catégorie de poids incorrecte.');
+            }
+        }
         $data['last_modified_by'] = Auth::id();
         $athlete->update($data);
 
@@ -394,6 +414,7 @@ class AthleteController extends Controller
 
         $categories = Athlete::where('event_id', $eventId)
             ->validated()
+            ->whereNotNull('weight_category')
             ->selectRaw('age_category, gender, weight_category, COUNT(*) as count')
             ->groupBy('age_category', 'gender', 'weight_category')
             ->orderBy('age_category')

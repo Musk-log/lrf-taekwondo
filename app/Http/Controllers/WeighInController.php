@@ -55,6 +55,10 @@ class WeighInController extends Controller
             'actual_weight'=> ['nullable', 'numeric', 'min:10', 'max:250'],
         ]);
 
+        if (in_array($athlete->age_category, ['Benjamin', 'Minime'], true)) {
+            abort_unless(in_array($athlete->weight_category, $this->categories->getWeightCategories($athlete->age_category, $athlete->gender), true), 422, 'Confirmez la catégorie avant la pesée.');
+        }
+
         // Si poids réel fourni, déterminer automatiquement pass/fail
         if (isset($data['actual_weight'])) {
             $allCats = $this->categories->getAllWeightCategories();

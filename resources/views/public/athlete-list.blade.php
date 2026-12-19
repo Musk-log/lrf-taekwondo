@@ -67,7 +67,7 @@
                             <h2 style="font-size: 1.15rem; font-weight: 700; color: #fff; margin: 0; font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.02em;">
                                 {{ $ageCategory }}
                                 <span style="color: {{ $genderColor }}; font-weight: 600;">{{ $genderLabel }}</span>
-                                <span style="color: rgba(255,255,255,0.5); font-weight: 400;"> — {{ $weightCategory }}</span>
+                                <span style="color: rgba(255,255,255,0.5); font-weight: 400;"> — {{ $weightCategory ?: 'Poids à confirmer' }}</span>
                             </h2>
                             <p style="font-size: 0.65rem; color: rgba(255,255,255,0.25); margin: 4px 0 0; text-transform: uppercase; letter-spacing: 0.14em;">{{ $athletes->count() }} athlète(s)</p>
                         </div>

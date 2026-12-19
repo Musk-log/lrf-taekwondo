@@ -365,30 +365,8 @@ document.getElementById('inscription-form').addEventListener('submit', function(
 
 // ── Taekwondo category calculator ─────────────────────────────────────────────
 var TKD = {
-    ages: {
-        'Minime': [10, 11],
-        'Cadet':  [12, 14],
-        'Junior': [15, 17],
-        'Senior': [18, 99]
-    },
-    weights: {
-        'Minime': {
-            'M': {'-27kg':[0,27],'-30kg':[27,30],'-33kg':[30,33],'-37kg':[33,37],'-41kg':[37,41],'-45kg':[41,45],'-49kg':[45,49],'-53kg':[49,53],'-57kg':[53,57],'+57kg':[57,999]},
-            'F': {'-23kg':[0,23],'-26kg':[23,26],'-29kg':[26,29],'-33kg':[29,33],'-37kg':[33,37],'-41kg':[37,41],'-44kg':[41,44],'-47kg':[44,47],'-51kg':[47,51],'+51kg':[51,999]}
-        },
-        'Cadet': {
-            'M': {'-33kg':[0,33],'-37kg':[33,37],'-41kg':[37,41],'-45kg':[41,45],'-49kg':[45,49],'-53kg':[49,53],'-57kg':[53,57],'-61kg':[57,61],'-65kg':[61,65],'+65kg':[65,999]},
-            'F': {'-29kg':[0,29],'-33kg':[29,33],'-37kg':[33,37],'-41kg':[37,41],'-44kg':[41,44],'-47kg':[44,47],'-51kg':[47,51],'-55kg':[51,55],'-59kg':[55,59],'+59kg':[59,999]}
-        },
-        'Junior': {
-            'M': {'-45kg':[0,45],'-48kg':[45,48],'-51kg':[48,51],'-55kg':[51,55],'-59kg':[55,59],'-63kg':[59,63],'-68kg':[63,68],'-73kg':[68,73],'-78kg':[73,78],'+78kg':[78,999]},
-            'F': {'-42kg':[0,42],'-44kg':[42,44],'-46kg':[44,46],'-49kg':[46,49],'-52kg':[49,52],'-55kg':[52,55],'-59kg':[55,59],'-63kg':[59,63],'-68kg':[63,68],'+68kg':[68,999]}
-        },
-        'Senior': {
-            'M': {'-54kg':[0,54],'-58kg':[54,58],'-63kg':[58,63],'-68kg':[63,68],'-74kg':[68,74],'-80kg':[74,80],'-87kg':[80,87],'+87kg':[87,999]},
-            'F': {'-46kg':[0,46],'-49kg':[46,49],'-53kg':[49,53],'-57kg':[53,57],'-62kg':[57,62],'-67kg':[62,67],'-73kg':[67,73],'+73kg':[73,999]}
-        }
-    }
+    ages: @js(app(\App\Services\WeightCategoryService::class)->getAgeCategories()),
+    weights: @js(app(\App\Services\WeightCategoryService::class)->getAllWeightCategories())
 };
 
 function tkdComputeAge(birthDateStr) {
@@ -405,7 +383,7 @@ function tkdGetAgeCategory(age) {
     if (age === null) return null;
     for (var cat in TKD.ages) {
         var r = TKD.ages[cat];
-        if (age >= r[0] && age <= r[1]) return cat;
+        if (age >= r.min && age <= r.max) return cat;
     }
     return null;
 }
@@ -425,8 +403,8 @@ function tkdUpdateCategories() {
         ageDisplay.value = ageCategory;
         ageDisplay.style.color = '#f59e0b';
         ageInput.value = ageCategory;
-    } else if (age !== null && age < 10) {
-        ageDisplay.value = 'Non éligible (âge minimum : 10 ans)';
+    } else if (age !== null && age < 8) {
+        ageDisplay.value = 'Non éligible (âge minimum : 8 ans)';
         ageDisplay.style.color = '#ef4444';
         ageInput.value = '';
     } else {
@@ -451,7 +429,7 @@ function tkdUpdateCategories() {
             sel.appendChild(opt);
         });
 
-        if (prev && sel.querySelector('option[value="' + prev + '"]')) {
+        if (prev && Object.hasOwn(cats, prev)) {
             sel.value = prev;
         }
         if (hint) hint.style.display = 'none';

@@ -148,7 +148,7 @@
             <div class="flex flex-wrap gap-2 items-center">
                 <select x-model="filters.age_category" @change="filters.weight_category=''; page=1; loadAthletes()" class="form-select text-sm w-auto">
                     <option value="">Toutes catégories d'âge</option>
-                    <option>Minime</option><option>Cadet</option><option>Junior</option><option>Senior</option>
+                    @foreach (app(\App\Services\WeightCategoryService::class)->getAgeCategoryNames() as $ageName)<option>{{ $ageName }}</option>@endforeach
                 </select>
                 <select x-model="filters.gender" @change="page=1;loadAthletes()" class="form-select text-sm w-auto">
                     <option value="">Tous genres</option>
@@ -428,7 +428,7 @@
                 </select>
                 <select x-model="catAge" class="form-select text-sm w-auto">
                     <option value="">Toutes catégories d'âge</option>
-                    <option>Minime</option><option>Cadet</option><option>Junior</option><option>Senior</option>
+                    @foreach (app(\App\Services\WeightCategoryService::class)->getAgeCategoryNames() as $ageName)<option>{{ $ageName }}</option>@endforeach
                 </select>
             </div>
             <div class="grid gap-4">
@@ -528,7 +528,7 @@
                         <label class="form-label">Catégorie d'âge</label>
                         <select x-model="exportAgeCategory" @change="exportWeightCategory=''" class="form-select text-sm">
                             <option value="">Toutes</option>
-                            <option>Minime</option><option>Cadet</option><option>Junior</option><option>Senior</option>
+                            @foreach (app(\App\Services\WeightCategoryService::class)->getAgeCategoryNames() as $ageName)<option>{{ $ageName }}</option>@endforeach
                         </select>
                     </div>
                     <div class="form-group">
@@ -859,7 +859,7 @@
                     <div class="form-group"><label class="form-label">Catégorie d'âge</label>
                         <select x-model="athleteForm.age_category" @change="athleteForm.weight_category=''" class="form-select">
                             <option value="">Auto (par date de naissance)</option>
-                            <option>Minime</option><option>Cadet</option><option>Junior</option><option>Senior</option>
+                            @foreach (app(\App\Services\WeightCategoryService::class)->getAgeCategoryNames() as $ageName)<option>{{ $ageName }}</option>@endforeach
                         </select>
                     </div>
                     <div class="form-group"><label class="form-label">Catégorie de poids</label>
@@ -1248,16 +1248,9 @@ function technicalDashboard() {
 
         // ── Categories tab ──────────────────────────────────────────────────
         catGender: '', catAge: '',
-        allCategories: [
-            { age:'Minime',   gender:'M', weights:['-27kg','-30kg','-33kg','-37kg','-41kg','-45kg','-49kg','-53kg','-57kg','+57kg'] },
-            { age:'Minime',   gender:'F', weights:['-23kg','-26kg','-29kg','-33kg','-37kg','-41kg','-44kg','-47kg','-51kg','+51kg'] },
-            { age:'Cadet',    gender:'M', weights:['-33kg','-37kg','-41kg','-45kg','-49kg','-53kg','-57kg','-61kg','-65kg','+65kg'] },
-            { age:'Cadet',    gender:'F', weights:['-29kg','-33kg','-37kg','-41kg','-44kg','-47kg','-51kg','-55kg','-59kg','+59kg'] },
-            { age:'Junior',   gender:'M', weights:['-45kg','-48kg','-51kg','-55kg','-59kg','-63kg','-68kg','-73kg','-78kg','+78kg'] },
-            { age:'Junior',   gender:'F', weights:['-42kg','-44kg','-46kg','-49kg','-52kg','-55kg','-59kg','-63kg','-68kg','+68kg'] },
-            { age:'Senior',   gender:'M', weights:['-54kg','-58kg','-63kg','-68kg','-74kg','-80kg','-87kg','+87kg'] },
-            { age:'Senior',   gender:'F', weights:['-46kg','-49kg','-53kg','-57kg','-62kg','-67kg','-73kg','+73kg'] },
-        ],
+        allCategories: Object.entries(@js(app(\App\Services\WeightCategoryService::class)->getAllWeightCategories())).flatMap(([age, groups]) =>
+            Object.entries(groups).map(([gender, ranges]) => ({ age, gender, weights: Object.keys(ranges) }))
+        ),
 
         // ── Draws tab ───────────────────────────────────────────────────────
         draws: [], drawsLoading: false, drawsEventFilter: '',

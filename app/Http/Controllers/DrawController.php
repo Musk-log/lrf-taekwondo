@@ -18,17 +18,18 @@ class DrawController extends Controller
 
     // ── Generate ──────────────────────────────────────────────────────────────
 
-    public function generate(Request $request): JsonResponse
+    public function generate(Request $request, \App\Services\WeightCategoryService $categories): JsonResponse
     {
         abort_unless(Auth::user()->isTechnical(), 403);
 
         $data = $request->validate([
             'event_id'        => ['required', 'exists:events,id'],
-            'age_category'    => ['required', Rule::in(['Minime', 'Cadet', 'Junior', 'Senior'])],
+            'age_category'    => ['required', Rule::in($categories->getAgeCategoryNames())],
             'gender'          => ['required', Rule::in(['M', 'F'])],
             'weight_category' => ['required', 'string'],
         ]);
 
+        abort_unless(in_array($data['weight_category'], $categories->getWeightCategories($data['age_category'], $data['gender']), true), 422, 'Catégorie de poids incorrecte.');
         $event = Event::findOrFail($data['event_id']);
 
         try {

@@ -14,18 +14,24 @@ class AthleteFactory extends Factory
     public function definition(): array
     {
         $gender        = $this->faker->randomElement(['M', 'F']);
-        $ageCategories = ['Minime', 'Cadet', 'Junior', 'Senior'];
-        $weightCats    = ['-46kg', '-49kg', '-53kg', '-57kg', '-62kg', '-68kg', '-74kg', '-80kg', '+80kg'];
-        $birthYear     = $this->faker->numberBetween(1995, 2012);
+        $birth = $this->faker->dateTimeBetween('-50 years', '-8 years');
+        $categories = app(\App\Services\WeightCategoryService::class);
+        $age = $categories->getAgeCategoryFromAge(\Carbon\Carbon::instance($birth)->age);
+        $maxWeight = match ($age) {
+            'Benjamin' => 28.9,
+            'Minime' => 29.9,
+            default => 100,
+        };
+        $weight = $this->faker->randomFloat(1, 18, $maxWeight);
 
         return [
             'first_name'          => $this->faker->firstName($gender === 'M' ? 'male' : 'female'),
             'last_name'           => $this->faker->lastName(),
-            'birth_date'          => $this->faker->dateTimeBetween("{$birthYear}-01-01", "{$birthYear}-12-31")->format('Y-m-d'),
+            'birth_date'          => $birth->format('Y-m-d'),
             'gender'              => $gender,
-            'weight'              => $this->faker->randomFloat(1, 40, 100),
-            'age_category'        => $this->faker->randomElement($ageCategories),
-            'weight_category'     => $this->faker->randomElement($weightCats),
+            'weight'              => $weight,
+            'age_category'        => $age,
+            'weight_category'     => $categories->getWeightCategoryFromWeight($weight, $age, $gender),
             'club'                => $this->faker->company() . ' TK',
             'nationality'         => 'Sénégalais(e)',
             'license_number'      => 'SEN-' . $this->faker->numerify('####'),

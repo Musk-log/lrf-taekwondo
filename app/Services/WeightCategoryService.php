@@ -4,7 +4,11 @@ namespace App\Services;
 
 class WeightCategoryService
 {
+    private const BENJAMIN = ['-21kg' => [0, 21], '-25kg' => [21, 25], '-29kg' => [25, 29]];
+    private const MINIME = ['-25kg' => [0, 25], '-27kg' => [25, 27], '-30kg' => [27, 30]];
+
     private array $ageCategories = [
+        'Benjamin' => ['min' => 8, 'max' => 9],
         'Minime' => ['min' => 10, 'max' => 11],
         'Cadet'  => ['min' => 12, 'max' => 14],
         'Junior' => ['min' => 15, 'max' => 17],
@@ -15,10 +19,8 @@ class WeightCategoryService
     // Lower bound of the first category in each group is 0 so that any weight
     // below the nominal floor is still correctly assigned to the lightest class.
     private array $weightCategories = [
-        'Minime' => [
-            'M' => ['-27kg'=>[0,27],'-30kg'=>[27,30],'-33kg'=>[30,33],'-37kg'=>[33,37],'-41kg'=>[37,41],'-45kg'=>[41,45],'-49kg'=>[45,49],'-53kg'=>[49,53],'-57kg'=>[53,57],'+57kg'=>[57,999]],
-            'F' => ['-23kg'=>[0,23],'-26kg'=>[23,26],'-29kg'=>[26,29],'-33kg'=>[29,33],'-37kg'=>[33,37],'-41kg'=>[37,41],'-44kg'=>[41,44],'-47kg'=>[44,47],'-51kg'=>[47,51],'+51kg'=>[51,999]],
-        ],
+        'Benjamin' => ['M' => self::BENJAMIN, 'F' => self::BENJAMIN],
+        'Minime' => ['M' => self::MINIME, 'F' => self::MINIME],
         'Cadet' => [
             'M' => ['-33kg'=>[0,33],'-37kg'=>[33,37],'-41kg'=>[37,41],'-45kg'=>[41,45],'-49kg'=>[45,49],'-53kg'=>[49,53],'-57kg'=>[53,57],'-61kg'=>[57,61],'-65kg'=>[61,65],'+65kg'=>[65,999]],
             'F' => ['-29kg'=>[0,29],'-33kg'=>[29,33],'-37kg'=>[33,37],'-41kg'=>[37,41],'-44kg'=>[41,44],'-47kg'=>[44,47],'-51kg'=>[47,51],'-55kg'=>[51,55],'-59kg'=>[55,59],'+59kg'=>[59,999]],
@@ -83,7 +85,7 @@ class WeightCategoryService
         }
         // Heaviest open category catches anything above
         $last = array_key_last($categories);
-        return $last ?: null;
+        return $last && str_starts_with($last, '+') && $weight >= 0 ? $last : null;
     }
 
     /** Build a display string like "Senior M -54kg" */
