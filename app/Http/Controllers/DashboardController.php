@@ -50,9 +50,13 @@ class DashboardController extends Controller
     {
         abort_unless(Auth::user()->isCoach(), 403);
 
-        $events = Event::open()->latest()->get();
+        $events = Event::open()->where(function ($q) {
+            $q->whereNull('registration_deadline')->orWhere('registration_deadline', '>', now());
+        })->latest()->get();
+        $clubEvents = Event::whereHas('athletes', fn ($q) => $q->where('coach_id', Auth::id()))
+            ->orderBy('name')->get(['id', 'name']);
 
-        return view('dashboard.coach', compact('events'));
+        return view('dashboard.coach', compact('events', 'clubEvents'));
     }
 
     public function financial(Request $request)

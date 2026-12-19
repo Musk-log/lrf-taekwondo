@@ -54,6 +54,12 @@ class Athlete extends Model
 
     // ── Relationships ──────────────────────────────────────────────────────────
 
+    public function getHasRecordedPaymentAttribute(): bool
+    {
+        return $this->payment_date !== null && in_array($this->payment_status, ['temp_validated', 'paid', 'validated'], true)
+            && ($this->payment_method === 'dispense' ? $this->payment_amount === 0.0 : $this->payment_amount > 0);
+    }
+
     public function trackingUrl(): string
     {
         return \Illuminate\Support\Facades\URL::temporarySignedRoute('public.tracking', now()->addDays(30), ['athlete' => $this->id]);

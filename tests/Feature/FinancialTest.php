@@ -60,6 +60,7 @@ it('generates a receipt for paid athlete', function () {
         'payment_status' => 'validated',
         'payment_amount' => 5000,
         'receipt_number' => 'REC-000001',
+        'payment_date' => now(),
     ])->save();
 
     $this->actingAs($this->financial)
@@ -248,4 +249,11 @@ it('selects identical athletes for CSV, PDF and Excel when filtering payment', f
     \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('setPaper')->once()->andReturnSelf();
     \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('download')->once()->andReturn(response('PDF'));
     $this->get('/exports/athletes/pdf'.$filter)->assertOk();
+});
+
+it('refuses a receipt after administrative prevalidation alone', function () {
+    $url = '/api/financial/athletes/'.$this->athlete->id;
+    $this->actingAs($this->financial)->postJson($url.'/temp-validate', ['deadline'=>now()->addDay()->toDateString()])->assertOk();
+    $this->get($url.'/receipt')->assertUnprocessable();
+    expect($this->athlete->fresh()->receipt_number)->toBeNull();
 });

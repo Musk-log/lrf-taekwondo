@@ -46,14 +46,24 @@ class AthleteController extends Controller
                 });
             });
 
+        $counts = null;
+        if ($user->isCoach() && ! $user->isTechnical()) {
+            $counts = Athlete::where('coach_id', $user->id)->groupBy('registration_status')
+                ->selectRaw('registration_status, COUNT(*) as n')->pluck('n', 'registration_status');
+        }
         $perPage  = min((int) ($request->per_page ?? 30), 100);
-        $athletes = $query->orderBy('last_name')->paginate($perPage);
+        $athletes = $query->orderBy('last_name')->orderBy('id')->paginate($perPage);
+
+        if ($user->isFinancial()) {
+            $athletes->getCollection()->each->append('has_recorded_payment');
+        }
 
         return response()->json([
             'success' => true,
             'data'    => $athletes->items(),
             'meta'    => [
                 'total'        => $athletes->total(),
+                'registration_counts' => $counts,
                 'current_page' => $athletes->currentPage(),
                 'last_page'    => $athletes->lastPage(),
             ],
@@ -182,12 +192,13 @@ class AthleteController extends Controller
             'birth_place'     => ['nullable', 'string'],
             'gender'          => ['sometimes', Rule::in(['M', 'F'])],
             'age_category'    => ['sometimes', Rule::in($this->categories->getAgeCategoryNames())],
+            'weight' => ['sometimes', 'nullable', 'numeric', 'between:10,200'],
             'weight_category' => ['sometimes', 'string'],
             'club'            => ['sometimes', 'string', 'max:100'],
             'license_number'  => ['nullable', 'string', 'max:50'],
         ]);
 
-        if (array_intersect(['birth_date', 'age_category', 'gender', 'weight_category'], array_keys($data))) {
+        if (array_intersect(['weight', 'birth_date', 'age_category', 'gender', 'weight_category'], array_keys($data))) {
             $age = $data['age_category'] ?? $athlete->age_category;
             if (isset($data['birth_date']) || isset($data['age_category'])) {
                 $actual = $this->categories->getAgeCategoryFromAge(\Carbon\Carbon::parse($data['birth_date'] ?? $athlete->birth_date)->age);
@@ -196,6 +207,15 @@ class AthleteController extends Controller
                     abort_if(isset($data['age_category']) && $data['age_category'] !== $actual, 422, 'Catégorie d’âge incorrecte.');
                     $data['age_category'] = $age = $actual;
                 }
+            }
+            if (isset($data['weight']) && (float) $data['weight'] !== $athlete->weight) {
+                abort_if($athlete->weigh_in_status || $athlete->event->draws()->exists(), 422, 'Poids verrouillé après pesée ou tirage.');
+                $category = $age ? $this->categories->getWeightCategoryFromWeight((float) $data['weight'], $age, $data['gender'] ?? $athlete->gender) : null;
+                abort_if(! $category || (isset($data['weight_category']) && $data['weight_category'] !== $category), 422, 'Poids incompatible avec la catégorie.');
+                $data['weight_category'] = $category;
+            }
+            if (array_key_exists('weight', $data) && $data['weight'] === null && $athlete->weight !== null) {
+                abort(422, 'Indiquez le poids déclaré.');
             }
             $weight = $data['weight_category'] ?? $athlete->weight_category;
             if ($weight !== null) {

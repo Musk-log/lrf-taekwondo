@@ -218,7 +218,7 @@ class FinancialController extends Controller
     public function generateReceipt(Athlete $athlete): Response
     {
         abort_unless(Auth::user()->isFinancial(), 403);
-        abort_if($athlete->payment_status === 'unpaid', 422, 'Aucun paiement enregistré.');
+        abort_unless($athlete->has_recorded_payment, 422, 'Aucun encaissement ni dispense enregistré.');
 
         DB::transaction(function () use ($athlete) {
             if (! $athlete->receipt_number) {

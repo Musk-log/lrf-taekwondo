@@ -1,6 +1,6 @@
 <x-app-layout title="Espace Coach">
 
-<div x-data="coachDashboard()" x-init="init()" class="space-y-6">
+<div x-data="coachDashboard()" class="space-y-6">
 
     {{-- ── Welcome banner ──────────────────────────────────────────────────── --}}
     <div class="card-gold p-5 flex items-center gap-5">
@@ -31,7 +31,7 @@
                 <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             </div>
             <div>
-                <p class="stat-value" x-text="athletes.length">0</p>
+                <p class="stat-value" x-text="Object.values(counts).reduce((sum, n) => sum + Number(n), 0)">0</p>
                 <p class="stat-label">Mes athlètes</p>
             </div>
         </div>
@@ -40,7 +40,7 @@
                 <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
             <div>
-                <p class="stat-value" x-text="athletes.filter(a => a.registration_status === 'validated').length">0</p>
+                <p class="stat-value" x-text="counts.validated ?? 0">0</p>
                 <p class="stat-label">Validés</p>
             </div>
         </div>
@@ -49,7 +49,7 @@
                 <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
             <div>
-                <p class="stat-value" x-text="athletes.filter(a => a.registration_status === 'pending').length">0</p>
+                <p class="stat-value" x-text="counts.pending ?? 0">0</p>
                 <p class="stat-label">En attente</p>
             </div>
         </div>
@@ -58,7 +58,7 @@
                 <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
             <div>
-                <p class="stat-value" x-text="athletes.filter(a => a.registration_status === 'rejected').length">0</p>
+                <p class="stat-value" x-text="counts.rejected ?? 0">0</p>
                 <p class="stat-label">Rejetés</p>
             </div>
         </div>
@@ -110,19 +110,19 @@
 
             {{-- Filters --}}
             <div class="flex items-center gap-2 flex-wrap">
-                <select x-model="filterEvent" class="form-select py-1.5 text-xs">
+                <select x-model="filterEvent" @change="loadAthletes(1)" class="form-select py-1.5 text-xs">
                     <option value="">Tous les événements</option>
                     <template x-for="ev in allEvents" :key="ev.id">
                         <option :value="ev.id" x-text="ev.name"></option>
                     </template>
                 </select>
-                <select x-model="filterStatus" class="form-select py-1.5 text-xs">
+                <select x-model="filterStatus" @change="loadAthletes(1)" class="form-select py-1.5 text-xs">
                     <option value="">Tous les statuts</option>
                     <option value="pending">En attente</option>
                     <option value="validated">Validés</option>
                     <option value="rejected">Rejetés</option>
                 </select>
-                <button @click="openAddModal()" class="btn btn-primary btn-sm">
+                <button :disabled="!events.length" @click="openAddModal()" class="btn btn-primary btn-sm">
                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     Inscrire
                 </button>
@@ -147,21 +147,21 @@
                             <div class="spinner mx-auto mb-2"></div> Chargement…
                         </td></tr>
                     </template>
-                    <template x-if="!loading && filteredAthletes.length === 0">
+                    <template x-if="!loading && athletes.length === 0">
                         <tr><td colspan="6" class="text-center py-12">
                             <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
                                 <div style="width:48px;height:48px;background:rgba(245,158,11,0.07);border:1px solid rgba(245,158,11,0.15);border-radius:12px;display:flex;align-items:center;justify-content:center;">
                                     <svg style="width:22px;height:22px;color:#525252;" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                                 </div>
                                 <p class="text-surface-400 font-medium">Aucun athlète trouvé</p>
-                                <button @click="openAddModal()" class="btn btn-primary btn-sm mt-1">
+                                <button :disabled="!events.length" @click="openAddModal()" class="btn btn-primary btn-sm mt-1">
                                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                                     Inscrire un athlète
                                 </button>
                             </div>
                         </td></tr>
                     </template>
-                    <template x-for="athlete in filteredAthletes" :key="athlete.id">
+                    <template x-for="athlete in athletes" :key="athlete.id">
                         <tr>
                             <td>
                                 <div class="flex items-center gap-3">
@@ -222,6 +222,11 @@
                     </template>
                 </tbody>
             </table>
+            <nav x-show="lastPage > 1" aria-label="Pages des athlètes" class="flex items-center gap-3 p-3">
+                <button :disabled="loading || page <= 1" @click="loadAthletes(page-1)" class="btn btn-secondary">Précédent</button>
+                <span x-text="page + ' / ' + lastPage"></span>
+                <button :disabled="loading || page >= lastPage" @click="loadAthletes(page+1)" class="btn btn-secondary">Suivant</button>
+            </nav>
         </div>
     </div>
 
@@ -300,34 +305,33 @@
 function coachDashboard() {
     return {
         athletes: [],
-        events: [],
-        allEvents: [],
+        events: @js($events->map->only(['id', 'name'])->values()),
+        allEvents: @js($clubEvents),
+        counts: {}, page: 1, lastPage: 1, requestId: 0,
         loading: false,
         filterEvent: '',
         filterStatus: '',
         modal: { open: false, saving: false, editing: false, editId: null },
         form: {},
 
-        get filteredAthletes() {
-            return this.athletes.filter(a => {
-                if (this.filterEvent && String(a.event?.id) !== String(this.filterEvent)) return false;
-                if (this.filterStatus && a.registration_status !== this.filterStatus) return false;
-                return true;
-            });
-        },
-
-        async init() {
-            await Promise.all([this.loadAthletes(), this.loadEvents()]);
-        },
-
-        async loadAthletes() {
+        async init() { await this.loadAthletes(); },
+        async loadAthletes(page = this.page) {
+            const id = ++this.requestId;
             this.loading = true;
-            const data = await api.get('/api/athletes', { per_page: 200 });
-            this.athletes = data.data ?? [];
-            this.allEvents = [...new Map(
-                this.athletes.filter(a => a.event).map(a => [a.event.id, a.event])
-            ).values()];
-            this.loading = false;
+            try {
+                const result = await api.get('/api/athletes', {
+                    page, per_page: 30, event_id: this.filterEvent, registration_status: this.filterStatus
+                });
+                if (id !== this.requestId) return;
+                if (!result.success) { Alpine.store('toast').error(result.message); return; }
+                if (page > result.meta.last_page) return this.loadAthletes(result.meta.last_page);
+                this.page = page;
+                this.lastPage = result.meta.last_page;
+                this.athletes = result.data;
+                this.counts = result.meta.registration_counts ?? {};
+            } finally {
+                if (id === this.requestId) this.loading = false;
+            }
         },
 
         catalog: @js(app(\App\Services\WeightCategoryService::class)->getAllWeightCategories()),
@@ -339,11 +343,6 @@ function coachDashboard() {
             Alpine.store('toast')[res.success ? 'success' : 'error'](res.message);
             if (res.success) await this.loadAthletes();
         },
-        async loadEvents() {
-            const data = await api.get('/api/events');
-            this.events = (data.data ?? []).filter(e => e.status === 'open');
-        },
-
         openAddModal(eventId = '') {
             this.form = {
                 first_name: '', last_name: '', birth_date: '', gender: 'M',
@@ -357,7 +356,7 @@ function coachDashboard() {
             this.form = {
                 first_name:     athlete.first_name,
                 last_name:      athlete.last_name,
-                birth_date:     athlete.birth_date,
+                birth_date:     athlete.birth_date?.slice(0, 10),
                 gender:         athlete.gender,
                 weight:         athlete.weight ?? '',
                 club:           athlete.club,
@@ -367,12 +366,12 @@ function coachDashboard() {
         },
 
         async saveAthlete() {
-            if (!this.form.first_name?.trim()) { $store.toast.error('Le prénom est obligatoire.'); return; }
-            if (!this.form.last_name?.trim())  { $store.toast.error('Le nom est obligatoire.'); return; }
-            if (!this.form.birth_date)         { $store.toast.error('La date de naissance est obligatoire.'); return; }
-            if (!this.form.gender)             { $store.toast.error('Le genre est obligatoire.'); return; }
-            if (!this.form.club?.trim())       { $store.toast.error('Le club est obligatoire.'); return; }
-            if (!this.modal.editing && !this.form.event_id) { $store.toast.error('L\'événement est obligatoire.'); return; }
+            if (!this.form.first_name?.trim()) { Alpine.store('toast').error('Le prénom est obligatoire.'); return; }
+            if (!this.form.last_name?.trim())  { Alpine.store('toast').error('Le nom est obligatoire.'); return; }
+            if (!this.form.birth_date)         { Alpine.store('toast').error('La date de naissance est obligatoire.'); return; }
+            if (!this.form.gender)             { Alpine.store('toast').error('Le genre est obligatoire.'); return; }
+            if (!this.form.club?.trim())       { Alpine.store('toast').error('Le club est obligatoire.'); return; }
+            if (!this.modal.editing && !this.form.event_id) { Alpine.store('toast').error('L\'événement est obligatoire.'); return; }
             this.modal.saving = true;
             try {
                 let res;
@@ -382,11 +381,11 @@ function coachDashboard() {
                     res = await api.post('/api/athletes', this.form);
                 }
                 if (res.success) {
-                    $store.toast.success(res.message ?? 'Enregistré.');
+                    Alpine.store('toast').success(res.message ?? 'Enregistré.');
                     this.modal.open = false;
                     this.loadAthletes();
                 } else {
-                    $store.toast.error(res.message ?? 'Erreur.');
+                    Alpine.store('toast').error(res.message ?? 'Erreur.');
                 }
             } finally {
                 this.modal.saving = false;
@@ -396,8 +395,8 @@ function coachDashboard() {
         async unregisterAthlete(id, name) {
             if (!confirm(`Désinscrire ${name} de la compétition ?`)) return;
             const res = await api.delete(`/api/coaches/athletes/${id}/unregister`);
-            if (res.success) { $store.toast.success(res.message); this.loadAthletes(); }
-            else $store.toast.error(res.message);
+            if (res.success) { Alpine.store('toast').success(res.message); this.loadAthletes(); }
+            else Alpine.store('toast').error(res.message);
         },
     };
 }

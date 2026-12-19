@@ -439,3 +439,29 @@ it('restricts family tracking to a signed link for exactly one registration', fu
     $this->get('/suivi/'.$a->id)->assertForbidden();
     $this->get($a->trackingUrl())->assertOk()->assertSee('UniqueTrackTest');
 });
+
+it('saves the declared weight and matching category until weigh-in', function () {
+    $this->event->update(['status'=>'open','registration_deadline'=>now()->addDay()]);
+    $row = Athlete::factory()->create(['event_id'=>$this->event->id,'coach_id'=>$this->coach->id,'age_category'=>'Minime','weight'=>24,'weight_category'=>'-25kg']);
+    $url='/api/athletes/'.$row->id;
+    $this->actingAs($this->coach)->putJson($url,['weight'=>26])->assertOk();
+    expect($row->fresh()->weight)->toBe(26.0)->and($row->fresh()->weight_category)->toBe('-27kg');
+    $row->forceFill(['weigh_in_status'=>'passed'])->save();
+    $this->putJson($url,['weight'=>28])->assertUnprocessable();
+});
+
+it('returns all coach athletes across pages with stable totals', function () {
+    Athlete::factory(101)->create(['coach_id'=>$this->coach->id,'event_id'=>$this->event->id,'registration_status'=>'pending']);
+    $url='/api/athletes?per_page=100&page=';
+    $one=$this->actingAs($this->coach)->getJson($url.'1')->assertOk();
+    $two=$this->getJson($url.'2')->assertOk();
+    expect($one->json('meta.total'))->toBe(101)->and((int)$one->json('meta.registration_counts.pending'))->toBe(101)
+        ->and(count(array_unique(array_merge($one->json('data.*.id'), $two->json('data.*.id')))))->toBe(101);
+});
+
+it('renders only eligible competitions in the coach registration dashboard', function () {
+    $this->event->update(['name'=>'Eligible Coach Fixture','status'=>'open','registration_deadline'=>now()->addDay()]);
+    Event::factory()->create(['name'=>'Expired Coach Fixture','status'=>'open','registration_deadline'=>now()->subMinute()]);
+    $this->actingAs($this->coach->fresh())->get('/dashboard/coach')->assertOk()
+        ->assertSee('Eligible Coach Fixture')->assertDontSee('Expired Coach Fixture')->assertDontSee("api.get('/api/events')", false);
+});
