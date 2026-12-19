@@ -229,7 +229,7 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">Mode de paiement</label>
-                    <select x-model="payForm.payment_method" class="form-select">
+                    <select x-model="payForm.payment_method" @change="if (payForm.payment_method === 'dispense') payForm.amount = 0" class="form-select">
                         <option value="dispense">Dispense (0 FCFA, motif obligatoire)</option>
                         <option value="cash">Espèces</option>
                         <option value="transfer">Virement</option>
@@ -323,11 +323,11 @@ function financialDashboard() {
             try {
                 const res = await api.post(`/api/financial/athletes/${this.payModal.athleteId}/payment`, this.payForm);
                 if (res.success) {
-                    $store.toast.success(res.message ?? 'Paiement enregistré.');
+                    Alpine.store('toast').success(res.message ?? 'Paiement enregistré.');
                     this.payModal.open = false;
                     await Promise.all([this.loadAthletes(), this.loadStats()]);
                 } else {
-                    $store.toast.error(res.message ?? 'Erreur.');
+                    Alpine.store('toast').error(res.message ?? 'Erreur.');
                 }
             } finally {
                 this.payModal.saving = false;
@@ -336,8 +336,8 @@ function financialDashboard() {
 
         async definitiveValidate(id) {
             const res = await api.post(`/api/financial/athletes/${id}/validate`);
-            if (res.success) { $store.toast.success(res.message); await Promise.all([this.loadAthletes(), this.loadStats()]); }
-            else $store.toast.error(res.message);
+            if (res.success) { Alpine.store('toast').success(res.message); await Promise.all([this.loadAthletes(), this.loadStats()]); }
+            else Alpine.store('toast').error(res.message);
         },
 
         bulkTempValidate() {
@@ -353,12 +353,12 @@ function financialDashboard() {
                     notes:    this.bulkTempModal.notes || null,
                 });
                 if (res.success) {
-                    $store.toast.success(res.message);
+                    Alpine.store('toast').success(res.message);
                     this.bulkTempModal.open = false;
                     this.selected = [];
                     await Promise.all([this.loadAthletes(), this.loadStats()]);
                 } else {
-                    $store.toast.error(res.message ?? 'Erreur.');
+                    Alpine.store('toast').error(res.message ?? 'Erreur.');
                 }
             } finally {
                 this.bulkTempModal.saving = false;
@@ -367,7 +367,7 @@ function financialDashboard() {
 
         async bulkDefinitiveValidate() {
             const res = await api.post('/api/financial/bulk-validate', { ids: this.selected });
-            if (res.success) { $store.toast.success(res.message); this.selected = []; await Promise.all([this.loadAthletes(), this.loadStats()]); }
+            if (res.success) { Alpine.store('toast').success(res.message); this.selected = []; await Promise.all([this.loadAthletes(), this.loadStats()]); }
         },
     };
 }

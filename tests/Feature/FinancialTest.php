@@ -219,3 +219,33 @@ it('skips unpaid records and logs each confirmed payment once on retry', functio
     expect($unpaid->fresh()->payment_status)->toBe('unpaid');
     expect(\App\Models\FinancialLog::where('athlete_id', $paid->id)->where('action', 'definitive_validated')->count())->toBe(1);
 });
+
+it('requires a reason for a waiver and records zero without collecting money', function () {
+    $url = "/api/financial/athletes/{$this->athlete->id}/payment";
+    $data = ['payment_method' => 'dispense', 'amount' => 0];
+    $this->actingAs($this->financial)->postJson($url, $data)->assertUnprocessable();
+    $this->postJson($url, $data + ['notes' => 'Invitation de la ligue'])->assertOk();
+    $this->postJson("/api/financial/athletes/{$this->athlete->id}/validate")->assertOk();
+    expect($this->athlete->fresh()->payment_amount)->toBe(0.0);
+});
+
+it('selects identical athletes for CSV, PDF and Excel when filtering payment', function () {
+    $paid = Athlete::factory()->create(['payment_status'=>'paid','event_id'=>$this->event->id]);
+    Athlete::factory()->create(['payment_status'=>'unpaid','event_id'=>$this->event->id]);
+    $filter = '?event_id='.$this->event->id.'&payment_status=paid';
+    $this->actingAs($this->technical);
+    $csv = $this->get('/exports/athletes/csv'.$filter)->assertOk()->streamedContent();
+    $lines = preg_split('/\r?\n/', trim($csv));
+    expect(count($lines))->toBe(2)->and((int) str_getcsv($lines[1], ';')[0])->toBe($paid->id);
+    $xlsx = $this->get('/exports/athletes/xlsx'.$filter)->assertOk()->baseResponse->getFile()->getPathname();
+    try {
+        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($xlsx)->getActiveSheet();
+        expect($sheet->getHighestDataRow())->toBe(2)->and((int)$sheet->getCell('A2')->getValue())->toBe($paid->id);
+    } finally { unlink($xlsx); }
+    \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadView')->once()->withArgs(fn ($view, $data) =>
+        $view === 'exports.athletes-pdf' && $data['athletes']->modelKeys() === [$paid->id]
+    )->andReturnSelf();
+    \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('setPaper')->once()->andReturnSelf();
+    \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('download')->once()->andReturn(response('PDF'));
+    $this->get('/exports/athletes/pdf'.$filter)->assertOk();
+});

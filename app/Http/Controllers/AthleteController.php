@@ -316,7 +316,11 @@ class AthleteController extends Controller
         ]);
         return DB::transaction(function () use ($data, $byClub) {
             $query = Athlete::where('event_id', $data['event_id']);
-            $byClub ? $query->where('club', $data['club']) : $query->whereIn('id', $data['ids']);
+            if ($byClub) {
+                $query->where('club', $data['club']);
+            } else {
+                $query->whereIn('id', $data['ids']);
+            }
             $rows = $query->orderBy('id')->lockForUpdate()->get(['id', 'registration_status', 'weight_category']);
             $pending = $rows->where('registration_status', 'pending');
             $eligible = $pending->filter(fn ($row) => filled($row->weight_category));

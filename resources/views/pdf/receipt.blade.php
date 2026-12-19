@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>Reçu de paiement — {{ $athlete->full_name }}</title>
+<title>{{ $athlete->payment_method === 'dispense' ? 'Attestation de dispense' : 'Reçu de paiement' }} — {{ $athlete->full_name }}</title>
 <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 12px; color: #1e293b; background: #fff; }
@@ -70,7 +70,7 @@
             </div>
         </div>
         <div class="receipt-badge">
-            <div class="receipt-title">Reçu de paiement</div>
+            <div class="receipt-title">{{ $athlete->payment_method === 'dispense' ? 'Attestation de dispense' : 'Reçu de paiement' }}</div>
             <div class="receipt-number">N° {{ $athlete->receipt_number ?? 'REC-' . str_pad($athlete->id, 6, '0', STR_PAD_LEFT) }}</div>
             <div class="receipt-number">Émis le {{ now()->format('d/m/Y à H:i') }}</div>
         </div>
@@ -160,7 +160,7 @@
     {{-- Footer --}}
     <div class="footer">
         <div class="footer-note">
-            Ce reçu atteste du paiement des frais d'inscription à l'événement susmentionné.<br>
+            {{ $athlete->payment_method === 'dispense' ? 'Dispense de frais accordée pour cet événement.' : "Ce reçu atteste du paiement des frais d’inscription à cet événement." }}<br>
             Document officiel émis par la Ligue de Fatick — Ligue Régionale de Taekwondo de Fatick.<br>
             Conservez ce document pour toute réclamation ultérieure.
         </div>

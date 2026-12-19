@@ -54,7 +54,7 @@
 
         {{-- Description --}}
         <p style="font-size:1rem;color:rgba(255,255,255,0.4);line-height:1.7;max-width:560px;margin:0 auto 3rem;font-weight:400;">
-            Les tableaux de tirage seront publiés dès que les inscriptions seront closes et les tirages effectués. Revenez consulter cette page ultérieurement.
+            Les tableaux de tirage seront publiés après confirmation par l’équipe technique. Revenez consulter cette page ultérieurement.
         </p>
 
         {{-- Status indicator --}}
@@ -64,7 +64,7 @@
                 <span style="font-size:0.68rem;font-weight:700;color:rgba(255,255,255,0.35);letter-spacing:0.14em;text-transform:uppercase;font-family:'Space Grotesk',sans-serif;">Événement à venir</span>
             @else
                 <span style="width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 8px rgba(16,185,129,0.7);flex-shrink:0;animation:blink 2s ease-in-out infinite;"></span>
-                <span style="font-size:0.68rem;font-weight:700;color:rgba(255,255,255,0.35);letter-spacing:0.14em;text-transform:uppercase;font-family:'Space Grotesk',sans-serif;">Inscriptions ouvertes</span>
+                <span style="font-size:0.68rem;font-weight:700;color:rgba(255,255,255,0.35);letter-spacing:0.14em;text-transform:uppercase;font-family:'Space Grotesk',sans-serif;">{{ $event->isRegistrationOpen() ? 'Inscriptions ouvertes' : 'Tirages en attente de publication' }}</span>
             @endif
         </div>
 
